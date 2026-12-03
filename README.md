@@ -12,7 +12,7 @@ KDV ve seri toplamları, TCMB kuru ile USD/EUR çevirisi. Next.js + Supabase, Ve
    - *Allow new users to sign up* → **kapalı** (kimse kendisi hesap açamasın).
    - Email provider açık kalsın; *Confirm email* kapatılabilir.
 4. **Authentication → Users → Add user → Create new user**: her kullanıcı için
-   - E-posta: `kullaniciadi@maliyet.local` (girişte sadece `kullaniciadi` yazmak yeterli olur) veya gerçek e-posta
+   - E-posta: `kullaniciadi@calculate.local` (girişte sadece `kullaniciadi` yazmak yeterli olur) veya gerçek e-posta
    - Şifre belirleyin, **Auto Confirm User** işaretli olsun.
 5. **Project Settings → API Keys**: *Project URL* ve *Publishable key* değerlerini not edin.
 

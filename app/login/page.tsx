@@ -4,8 +4,8 @@ import { useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { supabaseConfigured } from "@/lib/supabase/env";
 
-// Kullanıcı adı girilirse "@maliyet.local" eklenir (Supabase e-posta ister)
-const USERNAME_DOMAIN = "maliyet.local";
+// Kullanıcı adı girilirse "@calculate.local" eklenir (Supabase e-posta ister)
+const USERNAME_DOMAIN = "calculate.local";
 
 export default function LoginPage() {
   const [user, setUser] = useState("");
@@ -39,7 +39,7 @@ export default function LoginPage() {
           </p>
         )}
         <div>
-          <label className="lbl" htmlFor="u">Kullanıcı adı veya e-posta</label>
+          <label className="lbl" htmlFor="u">Kullanıcı adı</label>
           <input id="u" className="inp inp-box" autoComplete="username" value={user} onChange={(e) => setUser(e.target.value)} required />
         </div>
         <div>
