@@ -30,7 +30,7 @@ export default function LoginPage() {
   return (
     <main className="min-h-screen flex items-center justify-center p-4">
       <form onSubmit={submit} className="card w-full max-w-sm p-6 space-y-4">
-        <h1 className="text-lg font-semibold">Maliyet Hesap</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Calculate</h1>
         {!supabaseConfigured && (
           <p className="text-sm rounded bg-amber-50 border border-amber-200 p-3 text-amber-900">
             Supabase bağlantısı ayarlı değil. <code>.env.local</code> dosyasına{" "}

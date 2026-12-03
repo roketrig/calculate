@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Maliyet Hesap",
+  title: "Calculate",
   robots: { index: false, follow: false },
 };
 

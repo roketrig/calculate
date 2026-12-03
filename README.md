@@ -1,4 +1,4 @@
-# Maliyet Hesap
+# Calculate
 
 Parça listesi (BOM) maliyet sistemi: Excel içe/dışa aktarma, ölçüden kg hesabı, tedarik yöntemi bazında fiyat,
 KDV ve seri toplamları, TCMB kuru ile USD/EUR çevirisi. Next.js + Supabase, Vercel'de çalışır.
