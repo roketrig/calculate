@@ -212,3 +212,18 @@ insert into public.app_settings (key, value) values
               "gap": 5, "margin": 10, "fire_pct": 20, "setup_fee": 0, "material_mode": "net",
               "min_piece_price": 0}'::jsonb)
 on conflict (key) do nothing;
+
+-- ============================================================
+-- Tablo izinleri: yeni Supabase projelerinde SQL ile açılan tablolar API'ye
+-- kendiliğinden açılmaz ("permission denied for table ..." hatası). Yalnızca
+-- giriş yapmış kullanıcıya izin verilir; anonim (anon) erişim yoktur.
+-- ============================================================
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on table
+  public.materials, public.projects, public.parts, public.stock_items,
+  public.laser_params, public.app_settings, public.laser_jobs
+  to authenticated;
+revoke all on table
+  public.materials, public.projects, public.parts, public.stock_items,
+  public.laser_params, public.app_settings, public.laser_jobs
+  from anon;
