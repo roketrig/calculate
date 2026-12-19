@@ -166,7 +166,8 @@ export default function ProjectPage() {
         />
         <div className="ml-auto flex gap-2">
           <button className="btn" onClick={exportExcel}>Excel&apos;e aktar</button>
-          <button className="btn btn-primary" onClick={() => addPart()}>Parça ekle</button>
+          <button className="btn" onClick={() => addPart()}>Boş parça ekle</button>
+          <Link className="btn btn-primary" href={`/projeler/${id}/katalog`}>Katalogdan ürün seç</Link>
         </div>
       </div>
       {err && <p className="card p-3 text-red-700">{err}</p>}
@@ -228,7 +229,7 @@ export default function ProjectPage() {
 
       {/* Tablo */}
       <div className="card overflow-x-auto">
-        <table className="w-full min-w-[1250px] text-[13px]">
+        <table className="w-full min-w-[1340px] text-[13px]">
           <thead className="text-left text-xs text-[var(--muted)] border-b border-[var(--line)] bg-white sticky top-0">
             <tr>
               <th className="w-8" />
@@ -237,6 +238,7 @@ export default function ProjectPage() {
               <th className="px-2 py-2 w-20 text-right">Seri</th>
               <th className="px-2 py-2 w-36">Malzeme</th>
               <th className="px-2 py-2 w-20 text-right">kg/adet</th>
+              <th className="px-2 py-2 w-24 text-right">Toplam kg</th>
               <th className="px-2 py-2 w-28 text-right">Malzeme ₺</th>
               <th className="px-2 py-2">Yöntemler</th>
               <th className="px-2 py-2 w-28 text-right">Birim maliyet</th>
@@ -282,6 +284,19 @@ export default function ProjectPage() {
                       </select>
                     </td>
                     <td className="px-2 num text-[var(--muted)]">{c.weightKg === null ? "" : fmtNum(c.weightKg, 3)}</td>
+                    <td className="px-2 num">
+                      {c.totalWeightKg === null ? (
+                        <Link
+                          className="text-[var(--accent)] hover:underline text-xs"
+                          href={`/projeler/${id}/katalog?parca=${p.id}`}
+                          title="Katalogdan malzeme ve ölçü seç"
+                        >
+                          Ölçü seç
+                        </Link>
+                      ) : (
+                        fmtNum(c.totalWeightKg, 2)
+                      )}
+                    </td>
                     <td className="px-2 num">{c.materialUnit ? fmtTL(c.materialUnit) : ""}</td>
                     <td className="px-2 cursor-pointer" onClick={() => toggle(p.id)}>
                       <div className="flex flex-wrap gap-1">
@@ -302,7 +317,7 @@ export default function ProjectPage() {
                   </tr>
                   {isOpen && (
                     <tr className="border-b border-[var(--line)]">
-                      <td colSpan={11} className="p-0">
+                      <td colSpan={12} className="p-0">
                         {/* Tablo yatay kaysa da panel görünür alanda kalsın */}
                         <div className="sticky left-0" style={{ width: "calc(min(100vw, 1600px) - 2rem - 2px)" }}>
                         <PartDetail
@@ -310,6 +325,7 @@ export default function ProjectPage() {
                           material={mat}
                           calc={c}
                           fx={fx}
+                          catalogHref={`/projeler/${id}/katalog?parca=${p.id}`}
                           onChange={(patch) => updatePart(p.id, patch)}
                           onDelete={() => deletePart(p)}
                           onDuplicate={() => addPart(p)}
@@ -324,13 +340,15 @@ export default function ProjectPage() {
           </tbody>
           <tfoot>
             <tr className="font-semibold bg-white border-t-2 border-[var(--line)]">
-              <td colSpan={9} className="px-2 py-2 text-right">Toplam</td>
+              <td colSpan={6} className="px-2 py-2 text-right">Toplam</td>
+              <td className="px-2 num whitespace-nowrap">{fmtNum(summary.kg, 2)} kg</td>
+              <td colSpan={3} />
               <td className="px-2 num">{fmtTL(summary.totalVat)}</td>
               <td className="px-2 num">{fmtTL(summary.seriesVat)}</td>
             </tr>
           </tfoot>
         </table>
-        {parts.length === 0 && <p className="p-4 text-[var(--muted)]">Bu projede parça yok. &quot;Parça ekle&quot; ile başlayın.</p>}
+        {parts.length === 0 && <p className="p-4 text-[var(--muted)]">Bu projede parça yok. &quot;Katalogdan ürün seç&quot; ile başlayın.</p>}
       </div>
     </div>
   );

@@ -6,3 +6,7 @@ out
 *.tsbuildinfo
 next-env.d.ts
 .vercel
+
+# Tedarikçi fiyat listeleri (depo herkese açık; gönderilmez)
+/fiyat-listeleri/
+/.claude/

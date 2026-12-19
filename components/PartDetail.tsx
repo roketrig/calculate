@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import {
   fmtNum,
   fmtTL,
   METHOD_OPTIONS,
+  PRICE_UNITS,
   shapeFromRawSize,
   SHAPES,
   toTRY,
@@ -24,6 +26,7 @@ export default function PartDetail({
   material,
   calc,
   fx,
+  catalogHref,
   onChange,
   onDelete,
   onDuplicate,
@@ -32,6 +35,7 @@ export default function PartDetail({
   material: Material | undefined;
   calc: PartCalc;
   fx: FxRates | null;
+  catalogHref: string;
   onChange: (patch: Partial<Part>) => void;
   onDelete: () => void;
   onDuplicate: () => void;
@@ -43,13 +47,18 @@ export default function PartDetail({
   const setMethod = (i: number, patch: Partial<Method>) =>
     onChange({ methods: methods.map((m, j) => (j === i ? { ...m, ...patch } : m)) });
 
+  const unitPrice = part.dims?.unit_price || null;
+  const priceUnit = part.dims?.price_unit ?? 3;
   const kgPriceTRY = material ? toTRY(material.price_per_kg, material.currency, fx) : null;
 
   return (
     <div className="grid gap-4 p-4 bg-[#fafbfc] lg:grid-cols-[minmax(260px,1fr)_minmax(420px,1.6fr)_minmax(220px,0.9fr)]">
       {/* Ölçü ve ağırlık */}
       <section className="space-y-2">
-        <h3 className="font-semibold text-sm">Ölçü ve ağırlık</h3>
+        <div className="flex items-center justify-between">
+          <h3 className="font-semibold text-sm">Ölçü ve ağırlık</h3>
+          <Link className="btn text-xs !py-1" href={catalogHref}>Katalogdan seç</Link>
+        </div>
         <div>
           <label className="lbl">Şekil</label>
           <select
@@ -74,7 +83,7 @@ export default function PartDetail({
             </div>
           ))}
         </div>
-        {guess && part.shape !== "sheet" && (guess.shape !== part.shape || JSON.stringify(guess.dims) !== JSON.stringify(part.dims)) && (
+        {guess && part.shape !== "sheet" && (guess.shape !== part.shape || Object.entries(guess.dims).some(([k, v]) => part.dims?.[k] !== v)) && (
           <button className="btn text-xs !py-1" onClick={() => onChange({ shape: guess.shape, dims: guess.dims })}>
             Ham ölçüden doldur ({part.raw_size})
           </button>
@@ -93,7 +102,7 @@ export default function PartDetail({
             {calc.seriesWeightKg === null ? "–" : `${fmtNum(calc.seriesWeightKg, 3)} kg`}
           </div>
         </div>
-        {part.shape !== "none" && part.shape !== "profile" && !material?.density && (
+        {part.shape !== "none" && part.shape !== "profile" && part.shape !== "piece" && !material?.density && (
           <p className="text-xs text-amber-800">
             {material ? `${material.name} için yoğunluk girilmemiş (Malzemeler).` : "Kg için önce malzeme seçin."}
           </p>
@@ -112,11 +121,13 @@ export default function PartDetail({
                 checked={part.material_cost_auto}
                 onChange={(e) => onChange({ material_cost_auto: e.target.checked })}
               />
-              kg × kg fiyatı
+              Otomatik hesapla
             </label>
             {part.material_cost_auto ? (
               <span className="ml-auto num">
-                {calc.weightKg !== null && kgPriceTRY ? (
+                {unitPrice ? (
+                  <b>{fmtTL(calc.materialUnit)}</b>
+                ) : calc.weightKg !== null && kgPriceTRY ? (
                   <>
                     <span className="text-[var(--muted)] text-xs mr-2">
                       {fmtNum(calc.weightKg, 3)} kg × {fmtTL(kgPriceTRY)}
@@ -140,6 +151,40 @@ export default function PartDetail({
               </div>
             )}
           </div>
+          {part.material_cost_auto && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="w-28">Birim fiyat (₺)</span>
+              <div className="w-28">
+                <NumInput
+                  className="inp-box"
+                  value={unitPrice}
+                  placeholder="kg fiyatı"
+                  onChange={(v) => onChange({ dims: { ...(part.dims ?? {}), unit_price: v, price_unit: priceUnit } })}
+                  aria-label="Malzeme birim fiyatı (TL)"
+                />
+              </div>
+              <select
+                className="inp inp-box !w-24"
+                value={priceUnit}
+                disabled={!unitPrice}
+                onChange={(e) => onChange({ dims: { ...(part.dims ?? {}), price_unit: Number(e.target.value) } })}
+                aria-label="Fiyat birimi"
+              >
+                {PRICE_UNITS.map((u) => (
+                  <option key={u.code} value={u.code}>{u.label}</option>
+                ))}
+              </select>
+              {!unitPrice ? (
+                <span className="text-xs text-[var(--muted)]">Boşsa Malzemeler&apos;deki kg fiyatı kullanılır.</span>
+              ) : (
+                !calc.materialUnit && (
+                  <span className="text-xs text-amber-800">
+                    {priceUnit === 2 ? "Metre fiyatı için boy girin." : "Kg fiyatı için ölçü ve malzeme girin."}
+                  </span>
+                )
+              )}
+            </div>
+          )}
         </div>
 
         <div className="rounded-md border border-[var(--line)] bg-white">

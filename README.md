@@ -67,6 +67,21 @@ Tarayıcıda http://localhost:3000 açılır.
 
 Değişiklikler yazarken otomatik kaydedilir.
 
+### Ürün kataloğu
+
+**Proje → Katalogdan ürün seç**: alışveriş gibi ürün grubu seçin, soldaki kutucuklarla filtreleyin (her filtrede birden
+fazla seçenek işaretlenebilir), ürünleri işaretleyin, boy ve miktarı yazıp **Projeye ekle** deyin. Mevcut bir parçanın
+malzemesini seçmek için parça satırındaki **Ölçü seç** ya da detaydaki **Katalogdan seç** kullanılır.
+
+- Gruplar: kutu profil, boru, özel profil (oval/elips/D), sac ve levha, dolu malzeme, hadde profil, bağlantı elemanı.
+- Ağırlık ölçüden hesaplanır: kutu profil `2 × et × (en + boy − 2 × et) × yoğunluk` (köşe yuvarlaklığı düşülmez,
+  tedarikçi tablolarıyla aynı). `≈` işaretli ağırlıklar yaklaşıktır (özel profiller, bağlantı elemanları).
+- Birim fiyat **adet, metre veya kg** bazında girilir. Boşsa Malzemeler'deki kg fiyatı kullanılır. Maliyet kesilen boya
+  göredir; gereken 6 m boy sayısı bilgi olarak gösterilir.
+- **Fiyat listesi yükle**: `tur;ebat;et;kalite;fiyat;birim;kaynak` sütunlu CSV (`kutu;10x10;1,5;HR;46,75;metre;Liste adı`).
+  `tur`: kutu, boru, oval, elips, d. Fiyatlar koda değil veritabanına (`app_settings`) yazılır. Tedarikçi dosyalarını
+  `fiyat-listeleri/` klasöründe tutun; bu klasör git'e gönderilmez.
+
 ### Lazer kesim hesabı
 
 **Lazer → Yeni hesap**: bir hesap tek malzeme + kalınlık içindir.

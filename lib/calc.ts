@@ -23,7 +23,7 @@ export type Method = {
   supplier: string;
 };
 
-export type ShapeKey = "none" | "block" | "plate" | "sheet" | "round" | "tube" | "box" | "profile";
+export type ShapeKey = "none" | "block" | "plate" | "sheet" | "round" | "tube" | "box" | "profile" | "hex" | "piece";
 
 export type Part = {
   id: string;
@@ -115,7 +115,48 @@ export const SHAPES: Record<ShapeKey, { label: string; fields: { key: string; la
       { key: "l", label: "Boy (mm)" },
     ],
   },
+  hex: {
+    label: "Altıköşe çubuk",
+    fields: [
+      { key: "s", label: "Anahtar ağzı (mm)" },
+      { key: "l", label: "Boy (mm)" },
+    ],
+  },
+  piece: { label: "Hazır parça (kg/adet)", fields: [{ key: "kg", label: "Adet ağırlığı (kg)" }] },
 };
+
+/** Boyu olan şekillerde boy ölçüsünün anahtarı (metre fiyatı bununla çarpılır) */
+export const LENGTH_KEY: Partial<Record<ShapeKey, string>> = {
+  block: "b", plate: "l", round: "l", tube: "l", box: "l", profile: "l", hex: "l",
+};
+
+/**
+ * Malzemenin birim fiyatı parçanın dims alanında durur (ayrı sütun/şema değişikliği gerekmez):
+ *   dims.unit_price = fiyat (₺), dims.price_unit = 1 adet | 2 metre | 3 kg
+ * Yoksa malzemenin kg fiyatı kullanılır.
+ */
+export const PRICE_UNITS = [
+  { code: 1, label: "Adet" },
+  { code: 2, label: "Metre" },
+  { code: 3, label: "Kg" },
+] as const;
+
+/** Birim fiyattan 1 parçanın malzeme tutarı. Gerekli boy ya da kg yoksa null. */
+export function priceByUnit(
+  price: number,
+  unit: number,
+  shape: ShapeKey,
+  dims: Record<string, number | null | undefined>,
+  weightKg: number | null,
+): number | null {
+  if (unit === 1) return price;
+  if (unit === 2) {
+    const key = LENGTH_KEY[shape];
+    const l = key ? dims[key] : null;
+    return l && l > 0 ? (price * l) / 1000 : null;
+  }
+  return weightKg === null ? null : price * weightKg;
+}
 
 /** "1.234,5" / "1234.5" / "12" → sayı; boş veya geçersiz → null */
 export function parseNum(input: unknown): number | null {
@@ -190,6 +231,10 @@ export function volumeMm3(shape: ShapeKey, dims: Record<string, number | null | 
       if (!w || !h || !wall || !l || wall * 2 > Math.min(w, h)) return null;
       return (w * h - (w - 2 * wall) * (h - 2 * wall)) * l;
     }
+    case "hex": {
+      const [s, l] = [g("s"), g("l")];
+      return s && l ? (Math.sqrt(3) / 2) * s * s * l : null;
+    }
     default:
       return null;
   }
@@ -202,6 +247,7 @@ export function pieceWeightKg(shape: ShapeKey, dims: Record<string, number | nul
     const l = dims.l;
     return typeof kgm === "number" && kgm > 0 && typeof l === "number" && l > 0 ? (kgm * l) / 1000 : null;
   }
+  if (shape === "piece") return typeof dims.kg === "number" && dims.kg > 0 ? dims.kg : null;
   const v = volumeMm3(shape, dims);
   if (v === null || !density || density <= 0) return null;
   // mm³ → cm³ (/1000), g → kg (/1000)
@@ -236,7 +282,10 @@ export function calcPart(part: Part, material: Material | undefined, fx: FxRates
   const weightKg = pieceWeightKg(part.shape, part.dims ?? {}, material?.density);
 
   let materialUnit = 0;
-  if (part.material_cost_auto) {
+  const unitPrice = part.dims?.unit_price;
+  if (part.material_cost_auto && unitPrice && unitPrice > 0) {
+    materialUnit = priceByUnit(unitPrice, part.dims.price_unit ?? 3, part.shape, part.dims, weightKg) ?? 0;
+  } else if (part.material_cost_auto) {
     if (weightKg !== null && material && material.price_per_kg > 0) {
       const kgTRY = toTRY(material.price_per_kg, material.currency, fx);
       if (kgTRY === null) missingFx = true;
