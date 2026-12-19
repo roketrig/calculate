@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { calcPart, pieceWeightKg, type Part } from "../lib/calc.ts";
+import { calcPart, materialPrice, pieceWeightKg, setMaterialPrice, type Part } from "../lib/calc.ts";
 import { barsNeeded, CATALOG, CATALOG_BY_ID, facetOptions, matches, matchesText, parsePriceCsv } from "../lib/catalog.ts";
 
 const near = (a: number | null, b: number, pct: number) => assert.ok(a !== null && Math.abs(a - b) / b <= pct / 100, `${a} ≠ ${b} (±%${pct})`);
@@ -53,6 +53,19 @@ test("birim fiyat adet / metre / kg bazında işler", () => {
   near(cost({ unit_price: 100, price_unit: 3 }), 14.13, 0.001);
   near(cost({}), 7.065, 0.001); // fiyat yoksa malzemenin kg fiyatı
   assert.equal(calcPart(part({ kg: 0.01, unit_price: 5, price_unit: 2 }, "piece"), undefined, null, 20).materialUnit, 0); // boyu yok
+});
+
+test("proje ekranında fiyat değişince ölçüler korunur", () => {
+  const p = part({ w: 10, h: 10, wall: 1, l: 500 });
+  const a = { ...p, ...setMaterialPrice(p, 25.98, 2) } as Part;
+  assert.deepEqual(a.dims, { w: 10, h: 10, wall: 1, l: 500, unit_price: 25.98, price_unit: 2 });
+  near(calcPart(a, steel, null, 20).materialUnit, 12.99, 0.001);
+  // Fiyat silinince malzemenin kg fiyatına dönülür
+  near(calcPart({ ...a, ...setMaterialPrice(a, null, 2) } as Part, steel, null, 20).materialUnit, 7.065, 0.001);
+  // Elle girilmiş tutar adet fiyatı olarak görünür ve tutarı değişmeden taşınır
+  const manual = { ...p, material_cost_auto: false, material_cost: 80 };
+  assert.deepEqual(materialPrice(manual), { price: 80, unit: 1 });
+  near(calcPart({ ...manual, ...setMaterialPrice(manual, 80, 1) } as Part, steel, null, 20).materialUnit, 80, 0.001);
 });
 
 test("filtre: aynı filtrede VEYA, farklı filtrede VE, sayılar doğru", () => {

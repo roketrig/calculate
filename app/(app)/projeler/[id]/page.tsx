@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
-import { calcPart, fmtNum, fmtTL, METHOD_OPTIONS, type Material, type Part } from "@/lib/calc";
+import { calcPart, fmtNum, fmtTL, materialPrice, METHOD_OPTIONS, toTRY, type Material, type Part } from "@/lib/calc";
 import { buildWorkbook } from "@/lib/excel-export";
 import { useFx } from "@/lib/useFx";
-import { useSaver } from "@/lib/useSaver";
+import { savesSettled, useSaver } from "@/lib/useSaver";
+import MaterialPrice from "@/components/MaterialPrice";
 import NumInput from "@/components/NumInput";
-import PartDetail from "@/components/PartDetail";
 import SaveBadge from "@/components/SaveBadge";
 
 type Project = { id: string; name: string; vat_rate: number; notes: string | null };
@@ -21,7 +21,6 @@ export default function ProjectPage() {
   const [materials, setMaterials] = useState<Material[]>([]);
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(true);
-  const [open, setOpen] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
   const [methodFilter, setMethodFilter] = useState("");
   const [onlyMissing, setOnlyMissing] = useState(false);
@@ -36,6 +35,7 @@ export default function ProjectPage() {
 
   useEffect(() => {
     (async () => {
+      await savesSettled(); // katalogda az önce yapılan değişiklikler de gelsin
       const sb = supabase();
       const [p, ps, ms] = await Promise.all([
         sb.from("projects").select("*").eq("id", id).single(),
@@ -97,7 +97,8 @@ export default function ProjectPage() {
     );
   }, [parts, q, methodFilter, onlyMissing, calcs]);
 
-  function updatePart(pid: string, patch: Partial<Part>) {
+  /** Bu ekranda yalnız fiyat değişir; ad, miktar, malzeme ve ölçü Katalog sayfasında düzenlenir */
+  function updatePart(pid: string, patch: Pick<Partial<Part>, "dims" | "methods" | "material_cost" | "material_cost_auto">) {
     setParts((ps) => ps.map((p) => (p.id === pid ? { ...p, ...patch } : p)));
     partSaver.schedule(pid, patch);
   }
@@ -105,32 +106,6 @@ export default function ProjectPage() {
   function updateProject(patch: Partial<Project>) {
     setProject((p) => (p ? { ...p, ...patch } : p));
     projSaver.schedule(id, patch);
-  }
-
-  const toggle = (pid: string) =>
-    setOpen((s) => {
-      const n = new Set(s);
-      if (n.has(pid)) n.delete(pid);
-      else n.add(pid);
-      return n;
-    });
-
-  async function addPart(base?: Part) {
-    const position = Math.max(-1, ...parts.map((p) => p.position)) + 1;
-    const row: Record<string, unknown> = base
-      ? (({ id: _i, ...rest }) => ({ ...rest, name: `${base.name} (kopya)`, position }))(base)
-      : { project_id: id, position, name: "Yeni parça", qty: 1, methods: [] };
-    const { data, error } = await supabase().from("parts").insert(row).select("*").single();
-    if (error) return setErr(error.message);
-    setParts((ps) => [...ps, data as Part]);
-    setOpen((s) => new Set(s).add((data as Part).id));
-  }
-
-  async function deletePart(p: Part) {
-    if (!confirm(`"${p.name}" silinsin mi?`)) return;
-    const { error } = await supabase().from("parts").delete().eq("id", p.id);
-    if (error) return setErr(error.message);
-    setParts((ps) => ps.filter((x) => x.id !== p.id));
   }
 
   async function exportExcel() {
@@ -155,19 +130,15 @@ export default function ProjectPage() {
       {/* Başlık */}
       <div className="flex flex-wrap items-center gap-3">
         <Link href="/" className="text-[var(--muted)] hover:text-[var(--ink)]">← Projeler</Link>
-        <input
-          className="inp text-xl font-semibold !w-auto min-w-[280px] flex-1 max-w-xl"
-          value={project.name}
-          onChange={(e) => updateProject({ name: e.target.value })}
-        />
+        <h1 className="text-xl font-semibold">{project.name}</h1>
         <SaveBadge
           state={partSaver.state === "error" || projSaver.state === "error" ? "error" : partSaver.state === "saving" || projSaver.state === "saving" ? "saving" : partSaver.state === "saved" || projSaver.state === "saved" ? "saved" : "idle"}
           error={partSaver.error ?? projSaver.error}
         />
         <div className="ml-auto flex gap-2">
           <button className="btn" onClick={exportExcel}>Excel&apos;e aktar</button>
-          <button className="btn" onClick={() => addPart()}>Boş parça ekle</button>
-          <Link className="btn btn-primary" href={`/projeler/${id}/katalog`}>Katalogdan ürün seç</Link>
+          <Link className="btn" href={`/projeler/${id}/katalog`}>Katalogda düzenle</Link>
+          <Link className="btn btn-primary" href={`/projeler/${id}/katalog/urun`}>Ürün ekle</Link>
         </div>
       </div>
       {err && <p className="card p-3 text-red-700">{err}</p>}
@@ -222,9 +193,6 @@ export default function ProjectPage() {
           Sadece fiyatı eksik
         </label>
         <span className="text-sm text-[var(--muted)]">{shown.length} parça gösteriliyor</span>
-        <button className="btn text-xs !py-1 ml-auto" onClick={() => setOpen(open.size ? new Set() : new Set(shown.map((p) => p.id)))}>
-          {open.size ? "Tümünü kapat" : "Tümünü aç"}
-        </button>
       </div>
 
       {/* Tablo */}
@@ -232,123 +200,84 @@ export default function ProjectPage() {
         <table className="w-full min-w-[1340px] text-[13px]">
           <thead className="text-left text-xs text-[var(--muted)] border-b border-[var(--line)] bg-white sticky top-0">
             <tr>
-              <th className="w-8" />
               <th className="px-2 py-2">Parça</th>
               <th className="px-2 py-2 w-20 text-right">Miktar</th>
               <th className="px-2 py-2 w-20 text-right">Seri</th>
               <th className="px-2 py-2 w-36">Malzeme</th>
               <th className="px-2 py-2 w-20 text-right">kg/adet</th>
               <th className="px-2 py-2 w-24 text-right">Toplam kg</th>
-              <th className="px-2 py-2 w-28 text-right">Malzeme ₺</th>
-              <th className="px-2 py-2">Yöntemler</th>
+              <th className="px-2 py-2 w-48">Malzeme fiyatı (₺)</th>
+              <th className="px-2 py-2 w-52">Yöntemler (₺/adet)</th>
               <th className="px-2 py-2 w-28 text-right">Birim maliyet</th>
               <th className="px-2 py-2 w-32 text-right">Toplam KDV&apos;li</th>
               <th className="px-2 py-2 w-32 text-right">Seri KDV&apos;li</th>
+              <th className="w-16" />
             </tr>
           </thead>
           <tbody>
             {shown.map((p, idx) => {
               const c = calcs.get(p.id)!;
-              const isOpen = open.has(p.id);
               const mat = p.material_id ? matById.get(p.material_id) : undefined;
+              const kgPrice = mat?.price_per_kg ? toTRY(mat.price_per_kg, mat.currency, fx) : null;
               return (
-                <Fragment key={p.id}>
-                  <tr className={`border-b border-[var(--line)] ${isOpen ? "bg-[#f2f6fc]" : "hover:bg-gray-50"}`}>
-                    <td className="text-center">
-                      <button className="w-6 h-6 rounded hover:bg-gray-200 text-[var(--muted)]" onClick={() => toggle(p.id)} title="Detay">
-                        {isOpen ? "▾" : "▸"}
-                      </button>
-                    </td>
-                    <td className="px-1 py-0.5">
-                      <div className="flex items-center gap-1">
-                        <span className="text-xs text-[var(--muted)] w-6 text-right">{idx + 1}</span>
-                        <input className="inp font-medium" value={p.name} onChange={(e) => updatePart(p.id, { name: e.target.value })} />
-                      </div>
-                    </td>
-                    <td className="px-1"><NumInput value={p.qty} onChange={(v) => updatePart(p.id, { qty: v })} /></td>
-                    <td className="px-1"><NumInput value={p.series_qty} onChange={(v) => updatePart(p.id, { series_qty: v })} /></td>
-                    <td className="px-1">
-                      <select
-                        className={`inp ${!mat && p.material_text ? "text-amber-800" : ""}`}
-                        value={p.material_id ?? ""}
-                        onChange={(e) => {
-                          const m = matById.get(e.target.value);
-                          updatePart(p.id, { material_id: m?.id ?? null, material_text: m?.name ?? null });
-                        }}
-                        title={p.material_text ?? ""}
-                      >
-                        <option value="">{!mat && p.material_text ? `? ${p.material_text}` : "–"}</option>
-                        {materials.map((m) => (
-                          <option key={m.id} value={m.id}>{m.name}</option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="px-2 num text-[var(--muted)]">{c.weightKg === null ? "" : fmtNum(c.weightKg, 3)}</td>
-                    <td className="px-2 num">
-                      {c.totalWeightKg === null ? (
-                        <Link
-                          className="text-[var(--accent)] hover:underline text-xs"
-                          href={`/projeler/${id}/katalog?parca=${p.id}`}
-                          title="Katalogdan malzeme ve ölçü seç"
-                        >
-                          Ölçü seç
-                        </Link>
-                      ) : (
-                        fmtNum(c.totalWeightKg, 2)
-                      )}
-                    </td>
-                    <td className="px-2 num">{c.materialUnit ? fmtTL(c.materialUnit) : ""}</td>
-                    <td className="px-2 cursor-pointer" onClick={() => toggle(p.id)}>
-                      <div className="flex flex-wrap gap-1">
-                        {(p.methods ?? []).map((m, i) => (
-                          <span
-                            key={i}
-                            className={`rounded px-1.5 py-0.5 text-xs border ${m.unit_price ? "bg-white border-[var(--line)]" : "bg-amber-50 border-amber-200 text-amber-900"}`}
-                          >
-                            {m.method || "?"}
-                            {m.unit_price ? ` ${fmtNum(m.unit_price)}${m.currency && m.currency !== "TRY" ? " " + m.currency : " ₺"}` : ""}
-                          </span>
-                        ))}
-                      </div>
-                    </td>
-                    <td className={`px-2 num ${c.unitCost === 0 ? "text-amber-700" : ""}`}>{fmtTL(c.unitCost)}</td>
-                    <td className="px-2 num font-medium">{fmtTL(c.totalVat)}</td>
-                    <td className="px-2 num">{fmtTL(c.seriesTotalVat)}</td>
-                  </tr>
-                  {isOpen && (
-                    <tr className="border-b border-[var(--line)]">
-                      <td colSpan={12} className="p-0">
-                        {/* Tablo yatay kaysa da panel görünür alanda kalsın */}
-                        <div className="sticky left-0" style={{ width: "calc(min(100vw, 1600px) - 2rem - 2px)" }}>
-                        <PartDetail
-                          part={p}
-                          material={mat}
-                          calc={c}
-                          fx={fx}
-                          catalogHref={`/projeler/${id}/katalog?parca=${p.id}`}
-                          onChange={(patch) => updatePart(p.id, patch)}
-                          onDelete={() => deletePart(p)}
-                          onDuplicate={() => addPart(p)}
+                <tr key={p.id} className="border-b border-[var(--line)] hover:bg-gray-50 align-top [&>td]:py-2">
+                  <td className="px-2">
+                    <div className="flex gap-2">
+                      <span className="text-xs text-[var(--muted)] w-6 text-right pt-px">{idx + 1}</span>
+                      <span className="font-medium">{p.name}</span>
+                    </div>
+                  </td>
+                  <td className="px-2 num">{fmtNum(p.qty)}</td>
+                  <td className="px-2 num">{fmtNum(p.series_qty)}</td>
+                  <td className="px-2">{mat?.name ?? p.material_text ?? "–"}</td>
+                  <td className="px-2 num text-[var(--muted)]">{fmtNum(c.weightKg, 3)}</td>
+                  <td className="px-2 num">{fmtNum(c.totalWeightKg, 2)}</td>
+                  <td className="px-2 !py-1">
+                    <MaterialPrice part={p} kgPrice={kgPrice} onChange={(patch) => updatePart(p.id, patch)} />
+                    {c.materialUnit > 0 && <div className="text-xs text-[var(--muted)] mt-0.5">1 adet: {fmtTL(c.materialUnit)}</div>}
+                    {c.materialUnit === 0 && materialPrice(p).price && !c.missingFx && (
+                      <Link className="block text-xs text-amber-800 underline mt-0.5" href={`/projeler/${id}/katalog?parca=${p.id}`}>
+                        {materialPrice(p).unit === 2 ? "Boy girilmemiş, hesaplanamıyor" : "Ölçü girilmemiş, hesaplanamıyor"}
+                      </Link>
+                    )}
+                  </td>
+                  <td className="px-2 !py-1">
+                    {(p.methods ?? []).length === 0 && <span className="inline-block py-1 text-[var(--muted)]">–</span>}
+                    {(p.methods ?? []).map((m, i) => (
+                      <label key={i} className="flex items-center gap-2 mb-1 last:mb-0">
+                        <span className="flex-1 truncate" title={m.method}>{m.method || "?"}{m.currency && m.currency !== "TRY" ? ` (${m.currency})` : ""}</span>
+                        <NumInput
+                          className={`inp-box !w-24 ${m.unit_price ? "" : "!bg-amber-50 !border-amber-200"}`}
+                          value={m.unit_price}
+                          placeholder="fiyat"
+                          aria-label={`${p.name} ${m.method} fiyatı`}
+                          onChange={(v) => updatePart(p.id, { methods: p.methods.map((x, j) => (j === i ? { ...x, unit_price: v } : x)) })}
                         />
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </Fragment>
+                      </label>
+                    ))}
+                  </td>
+                  <td className={`px-2 num ${c.unitCost === 0 ? "text-amber-700" : ""}`}>{fmtTL(c.unitCost)}</td>
+                  <td className="px-2 num font-medium">{fmtTL(c.totalVat)}</td>
+                  <td className="px-2 num">{fmtTL(c.seriesTotalVat)}</td>
+                  <td className="px-2 text-right">
+                    <Link className="text-xs text-[var(--accent)] hover:underline" href={`/projeler/${id}/katalog?parca=${p.id}`} aria-label={`${p.name} katalogda düzenle`}>Düzenle</Link>
+                  </td>
+                </tr>
               );
             })}
           </tbody>
           <tfoot>
             <tr className="font-semibold bg-white border-t-2 border-[var(--line)]">
-              <td colSpan={6} className="px-2 py-2 text-right">Toplam</td>
+              <td colSpan={5} className="px-2 py-2 text-right">Toplam</td>
               <td className="px-2 num whitespace-nowrap">{fmtNum(summary.kg, 2)} kg</td>
               <td colSpan={3} />
               <td className="px-2 num">{fmtTL(summary.totalVat)}</td>
               <td className="px-2 num">{fmtTL(summary.seriesVat)}</td>
+              <td />
             </tr>
           </tfoot>
         </table>
-        {parts.length === 0 && <p className="p-4 text-[var(--muted)]">Bu projede parça yok. &quot;Katalogdan ürün seç&quot; ile başlayın.</p>}
+        {parts.length === 0 && <p className="p-4 text-[var(--muted)]">Bu projede parça yok. &quot;Ürün ekle&quot; ile başlayın.</p>}
       </div>
     </div>
   );

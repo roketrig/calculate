@@ -8,6 +8,7 @@ import { fmtNum } from "@/lib/calc";
 
 const LINKS = [
   { href: "/", label: "Projeler" },
+  { href: "/katalog", label: "Katalog" },
   { href: "/agirlik", label: "Ağırlık" },
   { href: "/lazer", label: "Lazer" },
   { href: "/malzemeler", label: "Malzemeler" },
@@ -28,7 +29,9 @@ export default function Nav() {
       <div className="max-w-[1600px] mx-auto px-4 h-16 flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
         <Link href="/" className="text-xl font-bold tracking-tight mr-6">Calculate</Link>
         {LINKS.map((l) => {
-          const active = l.href === "/" ? path === "/" || path.startsWith("/projeler") : path.startsWith(l.href);
+          const inCatalog = path.startsWith("/katalog") || /^\/projeler\/[^/]+\/katalog/.test(path);
+          const active =
+            l.href === "/katalog" ? inCatalog : l.href === "/" ? path === "/" || (path.startsWith("/projeler") && !inCatalog) : path.startsWith(l.href);
           return (
             <Link
               key={l.href}

@@ -58,7 +58,8 @@ Tarayıcıda http://localhost:3000 açılır.
   algılanır ve kg otomatik hesaplanır.
 - **Malzemeler**: yoğunluk (g/cm³) ve kg fiyatı (TRY/USD/EUR). Takma adlar, Excel'deki farklı yazımları
   (örn. "Stainless Steel" → Paslanmaz) aynı malzemeye bağlar.
-- **Proje ekranı**: satırları doğrudan düzenleyin, ▸ ile detayı açın:
+- **Proje ekranı**: parçaların listesi ve toplamlar. Burada yalnızca fiyatlar (malzeme, yöntemler) ve KDV değişir.
+- **Katalog → Parçaları düzenle**: proje adı, parça adı, miktar, malzeme ve ▸ ile açılan detaylar burada düzenlenir:
   - Şekil + ölçü → kg (blok, sac, dolu mil, boru, kutu profil, hazır profil kg/m)
   - Malzeme maliyeti: kg × kg fiyatı (otomatik) ya da elle
   - En fazla 5 tedarik yöntemi (birim fiyat, para birimi, termin, tedarikçi)
@@ -69,9 +70,9 @@ Değişiklikler yazarken otomatik kaydedilir.
 
 ### Ürün kataloğu
 
-**Proje → Katalogdan ürün seç**: alışveriş gibi ürün grubu seçin, soldaki kutucuklarla filtreleyin (her filtrede birden
+**Katalog → Ürün ekle**: alışveriş gibi ürün grubu seçin, soldaki kutucuklarla filtreleyin (her filtrede birden
 fazla seçenek işaretlenebilir), ürünleri işaretleyin, boy ve miktarı yazıp **Projeye ekle** deyin. Mevcut bir parçanın
-malzemesini seçmek için parça satırındaki **Ölçü seç** ya da detaydaki **Katalogdan seç** kullanılır.
+malzemesini seçmek için **Parçaları düzenle** sekmesindeki **Ölçü seç** ya da detaydaki **Katalogdan seç** kullanılır.
 
 - Gruplar: kutu profil, boru, özel profil (oval/elips/D), sac ve levha, dolu malzeme, hadde profil, bağlantı elemanı.
 - Ağırlık ölçüden hesaplanır: kutu profil `2 × et × (en + boy − 2 × et) × yoğunluk` (köşe yuvarlaklığı düşülmez,

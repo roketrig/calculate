@@ -5,6 +5,14 @@ import { supabase } from "./supabase/client";
 
 export type SaveState = "idle" | "saving" | "saved" | "error";
 
+// Sayfa değişirken süren kayıtlar: yeni sayfa eski veriyi okumasın diye önce bunlar beklenir
+const running = new Set<Promise<void>>();
+
+/** Süren kayıtlar bitince (en çok 5 sn) döner */
+export async function savesSettled() {
+  if (running.size) await Promise.race([Promise.allSettled([...running]), new Promise((r) => setTimeout(r, 5000))]);
+}
+
 const RETRY_MS = [2000, 5000, 10000, 30000];
 
 /**
@@ -31,8 +39,8 @@ export function useSaver(table: string, delay = 600) {
     }
   }, []);
 
-  const flush = useCallback(
-    async (id: string) => {
+  const write = useCallback(
+    async (id: string): Promise<void> => {
       const t = timers.current.get(id);
       if (t) clearTimeout(t);
       timers.current.delete(id);
@@ -66,7 +74,7 @@ export function useSaver(table: string, delay = 600) {
           // Bekleyen değişikliği geri koy; bu arada yazılan daha yeni değerler önceliklidir
           pending.current.set(id, { ...patch, ...(pending.current.get(id) ?? {}) });
           const wait = RETRY_MS[Math.min(n - 1, RETRY_MS.length - 1)];
-          timers.current.set(id, setTimeout(() => flush(id), wait));
+          timers.current.set(id, setTimeout(() => flushRef.current(id), wait));
           return;
         }
       } else {
@@ -75,13 +83,24 @@ export function useSaver(table: string, delay = 600) {
 
       // İstek sürerken yeni değişiklik geldiyse ve zamanlayıcısı dolduysa hemen yaz
       if (pending.current.has(id) && !timers.current.has(id)) {
-        flush(id);
+        await write(id);
         return;
       }
       settle();
     },
     [table, settle],
   );
+
+  const flush = useCallback(
+    (id: string) => {
+      const p = write(id);
+      running.add(p);
+      p.finally(() => running.delete(p));
+    },
+    [write],
+  );
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
 
   const schedule = useCallback(
     (id: string, patch: Record<string, unknown>) => {

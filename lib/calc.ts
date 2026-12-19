@@ -308,6 +308,19 @@ export function toTRY(amount: number | null | undefined, currency: Currency, fx:
   return rate ? amount * rate : null;
 }
 
+/** Parçanın malzeme birim fiyatı ve birimi; elle girilen tutar "adet" fiyatı sayılır */
+export function materialPrice(p: Part): { price: number | null; unit: number } {
+  if (!p.material_cost_auto) return { price: p.material_cost || null, unit: 1 };
+  return { price: p.dims?.unit_price || null, unit: p.dims?.price_unit ?? 3 };
+}
+
+/** Malzeme birim fiyatını değiştiren alanlar; ölçülere dokunmaz. Boş fiyat = Malzemeler'deki kg fiyatı. */
+export const setMaterialPrice = (p: Part, price: number | null, unit: number): Partial<Part> => ({
+  material_cost_auto: true,
+  material_cost: 0,
+  dims: { ...(p.dims ?? {}), unit_price: price, price_unit: unit },
+});
+
 export type PartCalc = {
   weightKg: number | null; // 1 adet
   totalWeightKg: number | null; // × miktar

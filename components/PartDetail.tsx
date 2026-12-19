@@ -166,7 +166,6 @@ export default function PartDetail({
               <select
                 className="inp inp-box !w-24"
                 value={priceUnit}
-                disabled={!unitPrice}
                 onChange={(e) => onChange({ dims: { ...(part.dims ?? {}), price_unit: Number(e.target.value) } })}
                 aria-label="Fiyat birimi"
               >
