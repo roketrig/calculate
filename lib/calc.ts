@@ -23,7 +23,7 @@ export type Method = {
   supplier: string;
 };
 
-export type ShapeKey = "none" | "block" | "plate" | "sheet" | "round" | "tube" | "box" | "profile" | "hex" | "piece";
+export type ShapeKey = "none" | "block" | "plate" | "sheet" | "round" | "tube" | "box" | "profile" | "hex" | "angle" | "tee" | "channel" | "piece";
 
 export type Part = {
   id: string;
@@ -105,6 +105,7 @@ export const SHAPES: Record<ShapeKey, { label: string; fields: { key: string; la
       { key: "w", label: "En (mm)" },
       { key: "h", label: "Yükseklik (mm)" },
       { key: "wall", label: "Et kalınlığı (mm)" },
+      { key: "r", label: "Dış köşe radyusu (mm)" },
       { key: "l", label: "Boy (mm)" },
     ],
   },
@@ -122,12 +123,41 @@ export const SHAPES: Record<ShapeKey, { label: string; fields: { key: string; la
       { key: "l", label: "Boy (mm)" },
     ],
   },
+  angle: {
+    label: "Köşebent",
+    fields: [
+      { key: "a", label: "A kenarı (mm)" },
+      { key: "b", label: "B kenarı (mm)" },
+      { key: "t", label: "Et kalınlığı (mm)" },
+      { key: "l", label: "Boy (mm)" },
+    ],
+  },
+  tee: {
+    label: "T profil",
+    fields: [
+      { key: "a", label: "Genişlik A (mm)" },
+      { key: "b", label: "Yükseklik B (mm)" },
+      { key: "t", label: "Et kalınlığı (mm)" },
+      { key: "l", label: "Boy (mm)" },
+    ],
+  },
+  channel: {
+    label: "U profil (büküm)",
+    fields: [
+      { key: "a", label: "Taban A (mm)" },
+      { key: "b", label: "Kenar B (mm)" },
+      { key: "t", label: "Et kalınlığı (mm)" },
+      { key: "r", label: "İç büküm radyusu (mm)" },
+      { key: "l", label: "Boy (mm)" },
+    ],
+  },
   piece: { label: "Hazır parça (kg/adet)", fields: [{ key: "kg", label: "Adet ağırlığı (kg)" }] },
 };
 
 /** Boyu olan şekillerde boy ölçüsünün anahtarı (metre fiyatı bununla çarpılır) */
 export const LENGTH_KEY: Partial<Record<ShapeKey, string>> = {
   block: "b", plate: "l", round: "l", tube: "l", box: "l", profile: "l", hex: "l",
+  angle: "l", tee: "l", channel: "l",
 };
 
 /**
@@ -229,11 +259,27 @@ export function volumeMm3(shape: ShapeKey, dims: Record<string, number | null | 
     case "box": {
       const [w, h, wall, l] = [g("w"), g("h"), g("wall"), g("l")];
       if (!w || !h || !wall || !l || wall * 2 > Math.min(w, h)) return null;
-      return (w * h - (w - 2 * wall) * (h - 2 * wall)) * l;
+      // Köşe radyusu girilmişse köşelerde eksilen alan düşülür (dış r, iç r − et)
+      const r = g("r") ?? 0;
+      if (r * 2 > Math.min(w, h)) return null;
+      const ri = Math.max(0, r - wall);
+      return (w * h - (w - 2 * wall) * (h - 2 * wall) - (4 - Math.PI) * (r * r - ri * ri)) * l;
     }
     case "hex": {
       const [s, l] = [g("s"), g("l")];
       return s && l ? (Math.sqrt(3) / 2) * s * s * l : null;
+    }
+    case "angle":
+    case "tee": {
+      const [a, b, t, l] = [g("a"), g("b"), g("t"), g("l")];
+      return a && b && t && l && t < Math.min(a, b) ? (a + b - t) * t * l : null;
+    }
+    case "channel": {
+      const [a, b, t, l] = [g("a"), g("b"), g("t"), g("l")];
+      const r = g("r") ?? 0;
+      if (!a || !b || !t || !l || 2 * (r + t) > a || r + t > b) return null;
+      // İki büküm köşesinde dış (r + t) ve iç (r) yay farkı düşülür
+      return (t * (a + 2 * b - 2 * t) - 2 * (1 - Math.PI / 4) * ((r + t) ** 2 - r * r)) * l;
     }
     default:
       return null;

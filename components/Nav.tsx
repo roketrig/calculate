@@ -8,6 +8,7 @@ import { fmtNum } from "@/lib/calc";
 
 const LINKS = [
   { href: "/", label: "Projeler" },
+  { href: "/agirlik", label: "Ağırlık" },
   { href: "/lazer", label: "Lazer" },
   { href: "/malzemeler", label: "Malzemeler" },
   { href: "/stok", label: "Stok" },

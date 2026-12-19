@@ -20,6 +20,7 @@ import {
   type GroupKey,
   type PriceList,
 } from "@/lib/catalog";
+import { insertParts } from "@/lib/insertParts";
 import { useFx } from "@/lib/useFx";
 import BasketLineCard from "@/components/BasketLineCard";
 import CatalogFilters from "@/components/CatalogFilters";
@@ -221,26 +222,19 @@ function Catalog() {
   }
 
   async function addRows(): Promise<string | null> {
-    const sb = supabase();
-    const last = await sb.from("parts").select("position").eq("project_id", id).order("position", { ascending: false }).limit(1);
-    if (last.error) return last.error.message;
-    const start = (last.data[0]?.position ?? -1) + 1;
-    const { error } = await sb.from("parts").insert(
-      basket.map((l, i) => {
+    return insertParts(
+      id,
+      basket.map((l) => {
         const p = list.prices[l.itemId];
         const fromList = p && p[0] === l.price && p[1] === l.unit;
         return {
-          project_id: id,
-          position: start + i,
           name: CATALOG_BY_ID.get(l.itemId)!.name,
           qty: l.qty,
           series_qty: l.series,
-          methods: [],
           ...lineToPart(l, materials, fromList ? list.source : ""),
         };
       }),
     );
-    return error?.message ?? null;
   }
 
   if (!ready) return <p className={err ? "card p-3 text-red-700" : "text-[var(--muted)]"}>{err || "Yükleniyor…"}</p>;

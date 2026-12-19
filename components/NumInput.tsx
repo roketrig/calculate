@@ -19,6 +19,7 @@ export default function NumInput({
   className?: string;
   placeholder?: string;
   title?: string;
+  id?: string;
   "aria-label"?: string;
 }) {
   const [text, setText] = useState(show(value));

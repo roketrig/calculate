@@ -82,6 +82,17 @@ malzemesini seçmek için parça satırındaki **Ölçü seç** ya da detaydaki 
   `tur`: kutu, boru, oval, elips, d. Fiyatlar koda değil veritabanına (`app_settings`) yazılır. Tedarikçi dosyalarını
   `fiyat-listeleri/` klasöründe tutun; bu klasör git'e gönderilmez.
 
+### Ağırlık hesaplama
+
+**Ağırlık** sayfası: şekli seçin, ölçüleri yazın; kg yazarken hesaplanır. Enter ya da **Listeye ekle** ile satırlar
+biriktirilir (bu tarayıcıda saklanır), istenirse toplu olarak bir projeye parça diye eklenir.
+
+- Şekiller: sac, kutu profil, kare, lama, boru, mil, altıköşe, köşebent, T, U (büküm) ve standart profiller
+  (NPU, NPI, IPE, HEA, HEB, UPE). Köşe/büküm radyusu isteğe bağlıdır.
+- Yoğunluk Malzemeler'den gelir, elle değiştirilebilir. Malzemeler'de olmayan ya da yoğunluğu değiştirilen satır
+  projeye hesaplanmış kg değeriyle yazılır.
+- HEA, HEB, UPE ağırlıkları EN 10365 kesit ölçülerinden hesaplanır; köşebent hesabı hadde radyuslarını içermez.
+
 ### Lazer kesim hesabı
 
 **Lazer → Yeni hesap**: bir hesap tek malzeme + kalınlık içindir.
