@@ -5,16 +5,26 @@ KDV ve seri toplamları, TCMB kuru ile USD/EUR çevirisi. Next.js + Supabase, Ve
 
 ## 1. Supabase kurulumu (bir kez)
 
-1. [supabase.com](https://supabase.com) üzerinde yeni proje açın (bölge: Frankfurt).
+Calculate kendi tablolarını ayrı bir `calculate` şemasına kurar. Bu yüzden yeni proje açmak zorunda değilsiniz:
+başka bir uygulamanın kullandığı mevcut bir Supabase projesine de eklenebilir (ücretsiz planın 2 proje sınırı).
+O uygulamanın `public` tablolarına dokunulmaz.
+
+1. [supabase.com](https://supabase.com) üzerinde mevcut bir projeyi seçin ya da yeni proje açın (bölge: Frankfurt).
 2. **SQL Editor** → `supabase/schema.sql` dosyasının içeriğini yapıştırıp **Run**.
-   Tablolar, güvenlik kuralları ve başlangıç malzemeleri (yoğunluklarıyla) oluşur.
-3. **Authentication → Sign In / Providers**:
-   - *Allow new users to sign up* → **kapalı** (kimse kendisi hesap açamasın).
-   - Email provider açık kalsın; *Confirm email* kapatılabilir.
-4. **Authentication → Users → Add user → Create new user**: her kullanıcı için
-   - E-posta: `kullaniciadi@calculate.local` (girişte sadece `kullaniciadi` yazmak yeterli olur) veya gerçek e-posta
+   `calculate` şeması, tablolar, güvenlik kuralları ve başlangıç malzemeleri (yoğunluklarıyla) oluşur.
+3. **Project Settings → Data API → Exposed schemas**: listeye `calculate` ekleyip kaydedin
+   (yoksa uygulama "Invalid schema: calculate" hatası verir).
+4. **Authentication → Sign In / Providers**:
+   - *Allow new users to sign up* → **kapalı** (kimse kendisi hesap açamasın). Proje başka bir uygulamayla
+     ortaksa ve o uygulama kayda açık olmalıysa bu ayarı değiştirmeyin; *Confirm email* açık kaldığı sürece
+     kimse `@calculate.local` adresiyle kendine hesap açamaz (bu adrese doğrulama e-postası ulaşmaz).
+   - Email provider açık kalsın.
+5. **Authentication → Users → Add user → Create new user**: her kullanıcı için
+   - E-posta: `kullaniciadi@calculate.local` (girişte sadece `kullaniciadi` yazılır).
+     Kullanıcılar projedeki diğer uygulamayla ortak olduğundan Calculate'e **yalnızca** `@calculate.local`
+     ile biten hesaplar girebilir; veritabanı kuralları da bunu zorunlu kılar.
    - Şifre belirleyin, **Auto Confirm User** işaretli olsun.
-5. **Project Settings → API Keys**: *Project URL* ve *Publishable key* değerlerini not edin.
+6. **Project Settings → API Keys**: *Project URL* ve *Publishable key* değerlerini not edin.
 
 ## 2. Yerelde çalıştırma
 

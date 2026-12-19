@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { supabaseConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/env";
+import { isMemberEmail, supabaseConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/env";
 
 // Giriş yapılmamışsa her sayfayı /login'e yönlendirir.
 export async function proxy(request: NextRequest) {
@@ -23,8 +23,10 @@ export async function proxy(request: NextRequest) {
   });
 
   const {
-    data: { user },
+    data: { user: authUser },
   } = await sb.auth.getUser();
+  // Supabase projesindeki diğer uygulamanın kullanıcıları Calculate'e giremez
+  const user = authUser && isMemberEmail(authUser.email) ? authUser : null;
 
   if (!user && !isLogin) {
     if (request.nextUrl.pathname.startsWith("/api/")) {

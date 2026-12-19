@@ -2,10 +2,7 @@
 
 import { useState } from "react";
 import { supabase } from "@/lib/supabase/client";
-import { supabaseConfigured } from "@/lib/supabase/env";
-
-// Kullanıcı adı girilirse "@calculate.local" eklenir (Supabase e-posta ister)
-const USERNAME_DOMAIN = "calculate.local";
+import { isMemberEmail, supabaseConfigured, USERNAME_DOMAIN } from "@/lib/supabase/env";
 
 export default function LoginPage() {
   const [user, setUser] = useState("");
@@ -16,8 +13,14 @@ export default function LoginPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr("");
+    // Kullanıcı adına "@calculate.local" eklenir (Supabase e-posta ister). Supabase projesi başka bir
+    // uygulamayla ortak olabileceği için yalnızca bu alan adındaki hesaplar kabul edilir.
+    const email = user.includes("@") ? user.trim().toLowerCase() : `${user.trim().toLowerCase()}@${USERNAME_DOMAIN}`;
+    if (!isMemberEmail(email)) {
+      setErr("Bu hesap Calculate için tanımlı değil. Kullanıcı adınızı yazın.");
+      return;
+    }
     setBusy(true);
-    const email = user.includes("@") ? user.trim() : `${user.trim().toLowerCase()}@${USERNAME_DOMAIN}`;
     const { error } = await supabase().auth.signInWithPassword({ email, password: pass });
     setBusy(false);
     if (error) {

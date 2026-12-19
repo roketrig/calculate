@@ -1,12 +1,13 @@
 "use client";
 
 import { createBrowserClient } from "@supabase/ssr";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { supabaseKey, supabaseUrl } from "./env";
+import { supabaseKey, supabaseSchema, supabaseUrl } from "./env";
 
-let client: SupabaseClient | null = null;
+const create = () => createBrowserClient(supabaseUrl!, supabaseKey!, { db: { schema: supabaseSchema } });
 
-export function supabase(): SupabaseClient {
-  if (!client) client = createBrowserClient(supabaseUrl!, supabaseKey!);
+let client: ReturnType<typeof create> | null = null;
+
+export function supabase() {
+  if (!client) client = create();
   return client;
 }
